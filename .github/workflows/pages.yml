@@ -28,7 +28,9 @@ jobs:
           node-version: 22
 
       - name: Check content
-        run: node tools/validate.mjs
+        run: |
+          node tools/validate.mjs
+          node tools/test-sync.mjs
 
       # A new build id in sw.js makes installed apps show "Update available".
       - name: Stamp build id

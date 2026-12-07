@@ -16,7 +16,7 @@ A study app for the **AWS Certified Solutions Architect – Associate (SAA-C03)*
 | **Labs** | Console walkthroughs as multiple-choice steps: *you're on this screen — what do you do next?* Each step explains what to click, and you finish with a cheat sheet of the whole procedure. |
 | **Learn** | Notes for about 55 services (key numbers, exam must-knows, when to use and when not to), side-by-side comparison tables, and visual guides: infographics for VPC layout, security groups vs NACLs, load balancers, S3 storage classes, messaging and disaster recovery. Tap one to open it full screen. |
 
-Progress is saved on your device only.
+Progress is saved on your device, and in your account if you turn on cloud sync.
 
 ## Install on iPhone
 
@@ -30,6 +30,19 @@ When a new version is published, the app shows an **Update available · Reload**
 
 - **Check for updates** checks right away.
 - **Reload app** clears cached files and loads the newest version. Your progress is kept.
+
+## Cloud sync (optional)
+
+Sign in under **Home → Settings → Cloud sync** to back up progress and use it on more than one device (for example iPhone and laptop). Progress already on a device is merged into the account, and a progress reset clears every signed-in device. In-progress sessions and the theme stay on each device.
+
+It uses Firebase Authentication (email and password) and one Firestore document per user, through their REST APIs. To set it up for your own copy:
+
+1. Create a Firebase project. In **Authentication**, enable **Email/Password**. Create a **Firestore Database** in production mode.
+2. In **Firestore → Rules**, paste [`firestore.rules`](firestore.rules) and publish. Each user can only read and write their own document.
+3. Register a web app in **Project settings** and put its `apiKey` and `projectId` in [`js/firebase-config.js`](js/firebase-config.js).
+4. Recommended: in Google Cloud Console → **APIs & Services → Credentials**, restrict the browser API key to your site (HTTP referrer `https://<you>.github.io/*`).
+
+The web API key is not a secret; the Firestore rules are what protect the data. While `FIREBASE` is `null`, cloud sync is hidden.
 
 ## Adding content
 

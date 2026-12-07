@@ -18,6 +18,7 @@ const defaults = () => ({
   answers: {},        // qid -> { seen, correct, last, at, step?, due? }
   recent: {},         // domain id -> '1011…' (1 = right), newest last, max RECENT
   cards: {},          // flashcard id -> { seen, ok, last, at }
+  resetAt: 0,         // when progress was last reset (cloud sync drops older records)
   exams: [],          // finished exam results, newest first
   activeExam: null,   // exam in progress
   practice: null,     // practice session in progress
@@ -25,6 +26,9 @@ const defaults = () => ({
   labs: {},           // labId -> { best, total, at }
   settings: { theme: 'system' },
 });
+
+let saveHook = null;
+export const setSaveHook = fn => { saveHook = fn; };
 
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
@@ -61,14 +65,17 @@ function migrate(s) {
 
 export const store = {
   get state() { return state; },
-  save() {
+  /** silent: don’t tell cloud sync (used when applying a pull). */
+  save(silent = false) {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+    if (!silent) saveHook?.();
   },
-  update(fn) { fn(state); this.save(); },
+  update(fn, silent = false) { fn(state); this.save(silent); },
   resetProgress() {
     const settings = state.settings;
     state = defaults();
     state.settings = settings;
+    state.resetAt = Date.now();
     this.save();
   },
 };

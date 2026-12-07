@@ -18,6 +18,8 @@ const SHELL = [
   'js/ui.js',
   'js/update.js',
   'js/version.js',
+  'js/sync.js',
+  'js/firebase-config.js',
   'js/quiz.js',
   'js/views/home.js',
   'js/views/practice.js',

@@ -3,7 +3,8 @@ import { icon } from '../icons.js';
 import { esc, pct, fmtClock } from '../util.js';
 import { QUESTIONS, DOMAINS } from '../../data/questions.js';
 import { svcById } from '../../data/services.js';
-import { confirmDialog, applyTheme, showToast, hideToast } from '../ui.js';
+import { confirmDialog, applyTheme, showToast, hideToast, openSheet } from '../ui.js';
+import * as sync from '../sync.js';
 import { startPractice } from './practice.js';
 import { finalize as finalizeExam } from './exam.js';
 import { BUILD } from '../version.js';
@@ -85,6 +86,79 @@ function readinessHTML(r) {
     <p class="small muted">Your last ${RECENT} answers in each domain, weighted like the exam. The line marks the ${PASS}% target. This is an estimate from practice, not an official score.</p>
     <div class="dom-rows">${domRows}</div>
   </div>`;
+}
+
+/* ---------------------------------------------------------- cloud sync -- */
+
+function syncStatus(st = sync.state) {
+  const u = sync.user();
+  if (!u) return '';
+  if (st.status === 'syncing') return `${esc(u.email)} · syncing…`;
+  if (st.status === 'error') return `${esc(u.email)} · <span class="sync-err">${esc(st.error)}</span>`;
+  if (st.at) return `${esc(u.email)} · synced ${new Date(st.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return esc(u.email);
+}
+
+function syncRowHTML() {
+  if (!sync.configured) return '';
+  if (!sync.user()) {
+    return `<button type="button" class="row" data-act="sync-signin">
+      <span class="row-main"><span class="row-title">Cloud sync</span><span class="row-sub">Sign in to back up your progress and pick it up on your other devices.</span></span>${icon('chevron-right', 18)}
+    </button>`;
+  }
+  return `<div class="row static row-stack">
+    <span class="row-main"><span class="row-title">Cloud sync</span><span class="row-sub" id="sync-status" aria-live="polite">${syncStatus()}</span></span>
+    <div class="dock-row">
+      <button type="button" class="btn sm" data-act="sync-now">${icon('refresh', 18)} Sync now</button>
+      <button type="button" class="btn sm" data-act="sync-out">Sign out</button>
+    </div>
+  </div>`;
+}
+
+function openSignIn(ctx) {
+  const close = openSheet({
+    title: 'Cloud sync',
+    html: `<form class="auth-form" novalidate>
+      <p class="small muted">Use the same account on your iPhone and computer. Progress already on this device is merged into your account, so nothing is lost.</p>
+      <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
+      <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" minlength="6" required></label>
+      <p class="auth-msg small" role="alert"></p>
+      <button type="submit" class="btn primary block">Sign in</button>
+      <button type="button" class="btn block" data-auth="create">Create account</button>
+      <button type="button" class="btn-link" data-auth="forgot">Forgot password?</button>
+    </form>`,
+  });
+  const form = document.querySelector('.auth-form');
+  const msg = form.querySelector('.auth-msg');
+  const say = (text, ok = false) => { msg.textContent = text; msg.classList.toggle('ok', ok); };
+  const busy = on => form.querySelectorAll('button').forEach(b => { b.disabled = on; });
+  const run = async create => {
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    if (!email || !password) return say('Enter your email and a password.');
+    busy(true);
+    say(create ? 'Creating your account…' : 'Signing in…', true);
+    try {
+      await sync.signIn(email, password, create);
+      close();
+      ctx.go('#/');
+    } catch (err) {
+      say(err.message);
+    } finally {
+      busy(false);
+    }
+  };
+  form.addEventListener('submit', e => { e.preventDefault(); run(false); });
+  form.addEventListener('click', async e => {
+    const a = e.target.closest('[data-auth]')?.dataset.auth;
+    if (a === 'create') run(true);
+    if (a === 'forgot') {
+      const email = form.email.value.trim();
+      if (!email) return say('Enter your email first, then tap “Forgot password?”.');
+      try { await sync.resetPassword(email); say('Check your email for a link to reset your password.', true); } catch (err) { say(err.message); }
+    }
+  });
+  setTimeout(() => form.email.focus(), 250);
 }
 
 export function render(ctx) {
@@ -190,24 +264,25 @@ export function render(ctx) {
             <button type="button" class="btn sm" data-act="check-update">${icon('refresh', 18)} Check for updates</button>
           </div>
         </div>
+        ${syncRowHTML()}
         <button type="button" class="row" data-act="reload">
           <span class="row-main"><span class="row-title">Reload app</span><span class="row-sub">Clears cached files and loads the newest version. Your progress stays.</span></span>${icon('refresh', 20)}
         </button>
         <button type="button" class="row" data-act="reset">
-          <span class="row-main"><span class="row-title" style="color:var(--bad)">Reset progress</span><span class="row-sub">Deletes answer history and exam results on this device.</span></span>
+          <span class="row-main"><span class="row-title" style="color:var(--bad)">Reset progress</span><span class="row-sub">Deletes answer history and exam results${sync.user() ? ' on this device and in your cloud account' : ' on this device'}.</span></span>
         </button>
       </div>
     </section>
 
-    <p class="foot">Original practice content written for studying. Not affiliated with or endorsed by Amazon Web Services. Always check the official SAA-C03 exam guide for the current scope. Progress is saved on this device only.</p>
+    <p class="foot">Original practice content written for studying. Not affiliated with or endorsed by Amazon Web Services. Always check the official SAA-C03 exam guide for the current scope. Progress is saved on this device${sync.configured ? ', and in your account if you turn on cloud sync' : ' only'}.</p>
   </div>`);
 
   ctx.on('click', async e => {
-    const themeBtn = e.target.closest('[data-theme]');
+    const themeBtn = e.target.closest('button[data-theme]');
     if (themeBtn) {
       store.update(st => { st.settings.theme = themeBtn.dataset.theme; });
       applyTheme(themeBtn.dataset.theme);
-      ctx.view.querySelectorAll('[data-theme]').forEach(b => b.setAttribute('aria-pressed', b === themeBtn));
+      ctx.view.querySelectorAll('button[data-theme]').forEach(b => b.setAttribute('aria-pressed', b === themeBtn));
       return;
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
@@ -242,19 +317,28 @@ export function render(ctx) {
       const ok = await confirmDialog({ title: 'Reload the app?', body: 'Cached files are cleared and the newest version is loaded. Your progress is kept.', confirm: 'Reload' });
       if (ok) hardReload();
     }
+    if (act === 'sync-signin') openSignIn(ctx);
+    if (act === 'sync-now') sync.syncNow();
+    if (act === 'sync-out') {
+      const ok = await confirmDialog({ title: 'Sign out of cloud sync?', body: 'Your progress stays on this device and in your account. New answers on this device won’t sync until you sign in again.', confirm: 'Sign out' });
+      if (ok) { sync.signOut(); ctx.go('#/'); }
+    }
     if (act === 'reset') {
-      const ok = await confirmDialog({ title: 'Reset all progress?', body: 'This deletes your answer history, exam results and lab progress on this device. It can’t be undone.', confirm: 'Reset', danger: true });
+      const where = sync.user() ? 'on this device and in your cloud account (other signed-in devices clear it on their next sync)' : 'on this device';
+      const ok = await confirmDialog({ title: 'Reset all progress?', body: `This deletes your answer history, exam results and lab progress ${where}. It can’t be undone.`, confirm: 'Reset', danger: true });
       if (ok) { store.resetProgress(); ctx.go('#/'); }
     }
   });
 
+  // Keep the sync status line current while Home is open.
+  const off = sync.onChange(st => { const el = document.getElementById('sync-status'); if (el) el.innerHTML = syncStatus(st); });
+  let t = 0;
   if (exam && examLeft > 0) {
-    const t = setInterval(() => {
+    t = setInterval(() => {
       const left = exam.deadline - Date.now();
       if (left <= 0) { clearInterval(t); ctx.go('#/'); }
     }, 5000);
-    return () => clearInterval(t);
   }
-  return undefined;
+  return () => { off(); clearInterval(t); };
 }
 

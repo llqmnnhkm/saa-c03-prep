@@ -92,10 +92,10 @@ DIAGRAMS.forEach(d => {
     .forEach(c => { if (!css.includes(`.ig .${c} `)) err(w, `no CSS rule for colour class ${c}`); });
 });
 
-// Every data file must be cached for offline use.
-readdirSync(new URL('data/', root)).filter(f => f.endsWith('.js')).forEach(f => {
-  if (!sw.includes(`'data/${f}'`)) err('sw.js', `add 'data/${f}' to SHELL for offline use`);
-});
+// Every script and data file must be cached for offline use.
+['data/', 'js/', 'js/views/'].forEach(dir => readdirSync(new URL(dir, root)).filter(f => f.endsWith('.js')).forEach(f => {
+  if (!sw.includes(`'${dir}${f}'`)) err('sw.js', `add '${dir}${f}' to SHELL for offline use`);
+}));
 
 // Same question twice (e.g. pasted into two files).
 const seenQ = new Map();

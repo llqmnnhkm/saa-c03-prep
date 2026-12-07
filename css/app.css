@@ -601,6 +601,8 @@ a.row:active, button.row:active { background: var(--surface-2); }
 .row.static { cursor: default; }
 .row-stack { flex-wrap: wrap; }
 .row-stack .seg { flex: 1 1 220px; }
+/* The label keeps room; controls drop below it when the row is too narrow. */
+.row-stack > .row-main { flex: 1 1 160px; }
 
 .count {
   flex: none;
@@ -1452,6 +1454,28 @@ button.ig:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .empty { padding: 28px 16px; text-align: center; color: var(--text-2); font-size: 15px; }
 .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
 
+/* ---------- Forms (cloud sync sign-in) ---------- */
+
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.field input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming in on focus */
+  font-weight: 400;
+}
+.field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.auth-msg { min-height: 1.4em; color: var(--bad); }
+.auth-msg.ok { color: var(--text-2); }
+.auth-msg:empty { display: none; }
+.btn-link { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.sync-err { color: var(--bad); }
+
 /* ---------- Layout for every screen size ----------
    Phones (portrait): bottom tab bar, one column.
    Phones held sideways (short screens): a slim side rail, so the height goes to content.
@@ -1522,6 +1546,11 @@ button.ig:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
     letter-spacing: 0;
   }
   .tab[aria-current="page"] { background: var(--accent-soft); }
+
+  /* Sheets float as a centred panel instead of a full-width drawer. */
+  .sheet-backdrop { align-items: center; padding-top: 24px; padding-bottom: 24px; }
+  .sheet { max-width: 560px; border-radius: 20px; padding-bottom: 20px; }
+  .sheet-grip { display: none; }
 
   .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lab-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2,6 +2,7 @@ import { store } from './store.js';
 import { icon } from './icons.js';
 import { enhanceScrollers, disposeScrollers, initChrome, applyTheme, showToast, hideToast } from './ui.js';
 import { initUpdates, applyUpdate } from './update.js';
+import { initSync } from './sync.js';
 import * as Home from './views/home.js';
 import * as Practice from './views/practice.js';
 import * as Exam from './views/exam.js';
@@ -144,6 +145,8 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (
 
 window.addEventListener('hashchange', route);
 route();
+// Progress pulled from another device: redraw, unless mid-question or mid-flashcard.
+initSync(() => { if (!document.body.classList.contains('is-run')) route(); });
 
 initUpdates(() => {
   showToast({
