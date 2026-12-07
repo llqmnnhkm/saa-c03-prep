@@ -116,7 +116,6 @@ export const user = () => auth && { email: auth.email, uid: auth.uid };
 export async function signIn(email, password, create = false) {
   const d = await call(`${ID}${create ? 'signUp' : 'signInWithPassword'}?key=${FIREBASE.apiKey}`, { email, password, returnSecureToken: true });
   saveAuth({ ...session(d), email: d.email || email });
-  state.pulled = false;
   await syncNow();
 }
 
@@ -124,7 +123,6 @@ export const resetPassword = email => call(`${ID}sendOobCode?key=${FIREBASE.apiK
 
 export function signOut() {
   saveAuth(null);
-  state.pulled = false;
   state.at = null;
   notify();
 }
@@ -168,7 +166,7 @@ async function writeRemote(data) {
 /* ---------------------------------------------------------------- sync -- */
 
 // status: 'off' | 'syncing' | 'ok' | 'error'
-export const state = { status: 'off', at: null, error: '', pulled: false };
+export const state = { status: 'off', at: null, error: '' };
 const listeners = new Set();
 export const onChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 function notify() {
@@ -179,6 +177,7 @@ function notify() {
 let running = null;
 let pushTimer = 0;
 let onPulled = null;
+let dirty = false; // a local change arrived while a sync was running
 
 /** Pull, merge into this device, then push the merged copy if it changed. */
 export function syncNow() {
@@ -189,11 +188,14 @@ export function syncNow() {
     notify();
     try {
       const remote = await readRemote();
-      const local = pickSynced(store.state);
-      const merged = remote ? mergeProgress(local, remote) : mergeProgress(local, {});
-      const changed = !same(merged, local);
-      if (changed) store.update(s => Object.assign(s, merged), true);
-      state.pulled = true;
+      // Merge into progress as it is now, so an answer made during the request isn't lost.
+      let merged, changed = false;
+      store.update(s => {
+        const local = pickSynced(s);
+        merged = mergeProgress(local, remote || {});
+        changed = !same(merged, local);
+        if (changed) Object.assign(s, merged);
+      }, true);
       if (!remote || !same(merged, mergeProgress(remote, {}))) await writeRemote(merged);
       state.status = 'ok';
       state.at = Date.now();
@@ -205,30 +207,21 @@ export function syncNow() {
     } finally {
       running = null;
       notify();
+      if (dirty && auth) { dirty = false; syncNow(); }
     }
   })();
   return running;
 }
 
-/** After a local change: push a few seconds later, and only once a pull has finished. */
+/**
+ * After a local change: sync a few seconds later. Always pull and merge
+ * first (never a blind write), so two open devices can't overwrite each
+ * other or undo a reset made elsewhere.
+ */
 function schedulePush() {
   if (!configured || !auth) return;
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(async () => {
-    if (!state.pulled) { syncNow(); return; }
-    try {
-      state.status = 'syncing';
-      notify();
-      await writeRemote(pickSynced(store.state));
-      state.status = 'ok';
-      state.at = Date.now();
-      state.error = '';
-    } catch (e) {
-      state.status = auth ? 'error' : 'off';
-      state.error = e.message;
-    }
-    notify();
-  }, 2500);
+  pushTimer = setTimeout(() => { if (running) dirty = true; else syncNow(); }, 2500);
 }
 
 /** Start syncing. refresh() runs when a pull brought in changes from another device. */
