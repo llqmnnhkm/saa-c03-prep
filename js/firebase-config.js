@@ -2,5 +2,4 @@
 // are needed. The key is safe to publish: Firestore rules (firestore.rules)
 // limit each signed-in user to their own document.
 // Leave as null to hide cloud sync entirely.
-export const FIREBASE = null;
-// export const FIREBASE = { apiKey: 'AIza…', projectId: 'your-project-id' };
+export const FIREBASE = { apiKey: 'AIzaSyBCt1vbduFCLR1yioVBHPZiCxMV3ldiT9Y', projectId: 'saa-prep' };

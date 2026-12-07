@@ -88,6 +88,7 @@ const MESSAGES = {
   USER_DISABLED: 'This account has been disabled.',
   TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many attempts. Wait a few minutes and try again.',
   OPERATION_NOT_ALLOWED: 'Email sign-in isn’t enabled in the Firebase project yet.',
+  PASSWORD_LOGIN_DISABLED: 'Email sign-in isn’t enabled in the Firebase project yet.',
 };
 
 async function call(url, body, form = false) {
