@@ -107,7 +107,9 @@ export function initChrome({ bar, fade, tabbar, dock, view }) {
     document.body.classList.toggle('scrolled', y > 4);
     document.body.classList.toggle('past-title', y > 40);
     const dockH = dock.childElementCount ? dock.offsetHeight : 0;
-    const tabH = getComputedStyle(tabbar).display === 'none' ? 0 : tabbar.offsetHeight;
+    // Only a tab bar docked at the bottom takes space there; the side rail doesn't.
+    const r = tabbar.getBoundingClientRect();
+    const tabH = r.top > window.innerHeight / 2 ? r.height : 0;
     document.documentElement.style.setProperty('--dock-h', dockH + 'px');
     fade.style.bottom = tabH + dockH + 'px';
     fade.classList.toggle('on', over && y < max - 12);

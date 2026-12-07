@@ -133,7 +133,7 @@ export function list(ctx) {
         <h2 class="label">Side-by-side comparisons <span class="label-note">swipe</span></h2>
         <div class="cmp-cards" data-scroll="x" data-bleed>${cmps.map(cmpCard).join('')}</div>
       </section>` : ''}
-      ${groups.map(g => `<section><h2 class="label">${esc(g.c.name)} <span class="label-note">${g.items.length}</span></h2><div class="list">${g.items.map(svcRow).join('')}</div></section>`).join('')}
+      <div class="svc-groups">${groups.map(g => `<section><h2 class="label">${esc(g.c.name)} <span class="label-note">${g.items.length}</span></h2><div class="list">${g.items.map(svcRow).join('')}</div></section>`).join('')}</div>
       ${!groups.length && !cmps.length && !visuals.length ? `<div class="card empty"><b>No matches for “${esc(query)}”</b>Try a service name like “Aurora” or a topic like “encryption”.</div>` : ''}`;
     ctx.enhance(results);
   };
@@ -175,7 +175,7 @@ export function service(ctx, { params: [id] }) {
   const cmps = COMPARISONS.filter(c => c.services.includes(id));
   ctx.header({ title: s.name, back: { fallback: '#/learn' } });
 
-  ctx.render(`<div class="wrap stack">
+  ctx.render(`<div class="wrap stack read">
     <header class="svc-hero">
       <span class="mono lg" style="--c:var(--cat-${s.cat})" aria-hidden="true">${esc(s.short)}</span>
       <div><div class="eyebrow">${esc(category ? category.name : '')}</div><h1 class="svc-name">${esc(s.name)}</h1><p class="svc-one">${esc(s.one)}</p></div>
@@ -226,7 +226,7 @@ export function visual(ctx, { params: [id] }) {
   const qs = QUESTIONS.filter(q => q.services.some(sid => d.services.includes(sid)) || d.compares.includes(q.compare));
   const row = (href, ic, title, sub) => `<a class="row" href="${href}">${icon(ic, 20)}<span class="row-main"><span class="row-title">${esc(title)}</span><span class="row-sub">${esc(sub)}</span></span><span class="chev">${icon('chevron-right', 18)}</span></a>`;
 
-  ctx.render(`<div class="wrap stack">
+  ctx.render(`<div class="wrap stack read">
     <div><div class="eyebrow">${esc(d.topic)} · visual guide</div><h1 class="h1">${esc(d.title)}</h1><p class="lede" style="margin-top:6px">${esc(d.blurb)}</p></div>
     ${diagramHTML(d, { heading: false })}
     <section><h2 class="label">Read more</h2><div class="list">
@@ -251,7 +251,7 @@ export function compare(ctx, { params: [id] }) {
   ctx.header({ title: c.title, back: { fallback: '#/learn' } });
   const qs = QUESTIONS.filter(q => q.compare === c.id || q.services.some(sid => c.services.includes(sid)));
   const dias = diagramsFor({ compare: c.id });
-  ctx.render(`<div class="wrap stack">
+  ctx.render(`<div class="wrap stack read">
     <div><div class="eyebrow">Comparison</div><h1 class="h1">${esc(c.title)}</h1><p class="lede" style="margin-top:6px">${md(c.intro)}</p></div>
     ${dias.map(d => diagramHTML(d)).join('')}
     ${dias.length ? `<section><h2 class="label">Side by side</h2>${tableHTML(c.table)}</section>` : tableHTML(c.table)}
