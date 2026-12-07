@@ -38,6 +38,7 @@
   --cat-management: #00796b;
   --cat-analytics: #4a4fc4;
   --cat-migration: #8d6e00;
+  --cat-ml: #0e7490;
 
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
   --shadow-lg: 0 16px 40px rgba(16, 24, 40, .18);
@@ -93,6 +94,7 @@
     --cat-management: #4fd1c0;
     --cat-analytics: #9fa3ff;
     --cat-migration: #e0c050;
+    --cat-ml: #4fc3dc;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4);
     --shadow-lg: 0 16px 40px rgba(0, 0, 0, .55);
     --scrim: rgba(0, 0, 0, .6);
@@ -132,6 +134,7 @@
   --cat-management: #4fd1c0;
   --cat-analytics: #9fa3ff;
   --cat-migration: #e0c050;
+  --cat-ml: #4fc3dc;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4);
   --shadow-lg: 0 16px 40px rgba(0, 0, 0, .55);
   --scrim: rgba(0, 0, 0, .6);
@@ -1554,7 +1557,8 @@ button.ig:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 
   .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lab-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .svc-groups { columns: 2; column-gap: 20px; }
+  /* Two columns only when there are two or more groups (not when one category is filtered). */
+  .svc-groups:has(> :nth-child(2)) { columns: 2; column-gap: 20px; }
   .svc-groups > * { break-inside: avoid; margin: 0 0 26px; }
   .svc-groups > * + * { margin-top: 0; }
 }
