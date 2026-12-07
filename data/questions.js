@@ -19,6 +19,7 @@ import { RESILIENT } from './questions-resilient.js';
 import { PERFORMANCE } from './questions-performance.js';
 import { COST } from './questions-cost.js';
 import { AI_DB } from './questions-ai-db.js';
+import { ANALYTICS_MIGRATION } from './questions-analytics-migration.js';
 
 export const DOMAINS = [
   { id: 1, name: 'Secure', full: 'Design Secure Architectures', weight: 30 },
@@ -1267,7 +1268,7 @@ const CORE = [
   },
 ];
 
-export const QUESTIONS = [...CORE, ...SECURE, ...RESILIENT, ...PERFORMANCE, ...COST, ...AI_DB];
+export const QUESTIONS = [...CORE, ...SECURE, ...RESILIENT, ...PERFORMANCE, ...COST, ...AI_DB, ...ANALYTICS_MIGRATION];
 
 const byId = new Map(QUESTIONS.map(q => [q.id, q]));
 export const qById = id => byId.get(id);
