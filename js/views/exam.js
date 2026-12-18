@@ -1,17 +1,20 @@
 import { store, recordAnswer } from '../store.js';
 import { icon } from '../icons.js';
 import { esc, shuffle, pct, fmtClock, fmtDur, fmtDate, uid, plural } from '../util.js';
-import { QUESTIONS, DOMAINS, qById } from '../../data/questions.js';
-import { questionHTML, reviewHTML, isCorrect, weakServices, weakChips } from '../quiz.js';
+import { QUESTIONS, DOMAINS, EXAM, examOf, qById } from '../../data/questions.js';
+import { questionHTML, reviewHTML, isCorrect, weakServices, weakChips, examSwitchHTML } from '../quiz.js';
 import { confirmDialog, openSheet } from '../ui.js';
 import { startPractice } from './practice.js';
 
-export const PRESETS = [
-  { id: 'full', name: 'Full mock exam', q: 65, min: 130, note: 'Same length and time as the real exam' },
-  { id: 'half', name: 'Half exam', q: 30, min: 60, note: 'A solid session in an hour' },
-  { id: 'sprint', name: 'Sprint', q: 15, min: 30, note: 'A quick check on the go' },
-];
-const TARGET = 72;
+/** Mock exam lengths for an exam: the full exam, then shorter runs at the same pace. */
+export function presets(ex = EXAM) {
+  const at = q => Math.round(ex.min * q / ex.q);
+  return [
+    { id: 'full', name: 'Full mock exam', q: ex.q, min: ex.min, note: 'Same length and time as the real exam' },
+    { id: 'half', name: 'Half exam', q: 30, min: at(30), note: `A solid session in ${at(30)} minutes` },
+    { id: 'sprint', name: 'Sprint', q: 15, min: at(15), note: 'A quick check on the go' },
+  ];
+}
 
 // Least-seen questions first (random within ties), so repeat mocks rotate
 // through the whole bank instead of drawing the same questions again.
@@ -52,7 +55,7 @@ export function finalize(timedOut = false) {
     if (ch.length) recordAnswer(id, ok, false);
   });
   const r = {
-    id: e.id, at: end, preset: e.preset, ids: e.ids, orders: e.orders, chosen: e.chosen, flagged: e.flagged,
+    id: e.id, exam: e.exam || 'saa', at: end, preset: e.preset, ids: e.ids, orders: e.orders, chosen: e.chosen, flagged: e.flagged,
     correct, total, durationSec: Math.round((end - e.startedAt) / 1000), timedOut,
   };
   store.update(s => { s.exams = [r, ...s.exams].slice(0, 30); s.activeExam = null; });
@@ -63,10 +66,13 @@ export function finalize(timedOut = false) {
 
 export function setup(ctx) {
   ctx.header({ title: 'Exam', large: 'Mock exam' });
+  const PRESETS = presets();
+  const TARGET = EXAM.target;
   let sel = store.state.settings.examPreset || 'full';
   const a = store.state.activeExam;
   const left = a ? a.deadline - Date.now() : 0;
-  const exams = store.state.exams;
+  const exams = store.state.exams.filter(r => (r.exam || 'saa') === EXAM.id);
+  const weights = DOMAINS.map(d => d.weight).join(' / ');
 
   ctx.render(`<div class="wrap stack">
     ${a ? `<section class="card resume ${left <= 0 ? 'alert' : ''}">
@@ -78,7 +84,9 @@ export function setup(ctx) {
       </div>
     </section>` : ''}
 
-    <p class="lede">Timed, with no hints along the way. When you finish you get your score, a breakdown by domain and a full review with explanations.</p>
+    ${examSwitchHTML()}
+
+    <p class="lede">${esc(EXAM.code)} · ${esc(EXAM.name)}. Timed, with no hints along the way. When you finish you get your score, a breakdown by domain and a full review with explanations.</p>
 
     <section>
       <h2 class="label">Length</h2>
@@ -96,8 +104,8 @@ export function setup(ctx) {
       <ul class="rules">
         <li>${icon('clock', 18)}<span>The timer keeps running if you leave the app, just like the real exam.</span></li>
         <li>${icon('flag', 18)}<span>Flag questions to come back to. Jump to any question from the grid.</span></li>
-        <li>${icon('grid', 18)}<span>Questions follow the real domain weighting: 30 / 26 / 24 / 20%.</span></li>
-        <li>${icon('target', 18)}<span>Aim for ${TARGET}% or more. The real exam is scaled from 100 to 1000, with 720 to pass.</span></li>
+        <li>${icon('grid', 18)}<span>Questions follow the real domain weighting: ${weights}%.</span></li>
+        <li>${icon('target', 18)}<span>Aim for ${TARGET}% or more. The real exam is scaled from 100 to 1000, with ${EXAM.pass} to pass.</span></li>
       </ul>
     </section>
 
@@ -122,6 +130,8 @@ export function setup(ctx) {
   drawDock();
 
   ctx.on('click', async e => {
+    const xb = e.target.closest('[data-exam]');
+    if (xb) { if (xb.dataset.exam !== EXAM.id) { store.setExam(xb.dataset.exam); ctx.go('#/exam'); } return; }
     const pb = e.target.closest('[data-preset]');
     if (pb) {
       sel = pb.dataset.preset;
@@ -148,7 +158,7 @@ export function setup(ctx) {
       qs.forEach(q => { orders[q.id] = shuffle(q.options.map((_, i) => i)); });
       const now = Date.now();
       store.update(s => {
-        s.activeExam = { id: uid(), preset: p.id, ids: qs.map(q => q.id), orders, chosen: {}, flagged: {}, i: 0, startedAt: now, deadline: now + p.min * 60000 };
+        s.activeExam = { id: uid(), exam: EXAM.id, preset: p.id, ids: qs.map(q => q.id), orders, chosen: {}, flagged: {}, i: 0, startedAt: now, deadline: now + p.min * 60000 };
       });
       ctx.go('#/exam/run');
     }
@@ -290,6 +300,9 @@ export function result(ctx, { params: [id] }) {
   const r = store.state.exams.find(x => x.id === id);
   if (!r) { ctx.go('#/exam'); return; }
   ctx.header({ title: 'Exam results', back: '#/exam' });
+  const ex = examOf(r.exam);
+  const TARGET = ex.target;
+  const PRESETS = presets(ex);
 
   const qs = r.ids.map(qById).filter(Boolean);
   const ok = q => isCorrect(q, r.chosen[q.id] || []);
@@ -302,7 +315,7 @@ export function result(ctx, { params: [id] }) {
   const weak = weakServices(wrong);
   let filter = 'all';
 
-  const domainRows = DOMAINS.map(d => {
+  const domainRows = ex.domains.map(d => {
     const dq = qs.filter(q => q.domain === d.id);
     if (!dq.length) return '';
     const c = dq.filter(ok).length;
@@ -329,13 +342,13 @@ export function result(ctx, { params: [id] }) {
         <span class="badge ${pass ? 'ok' : 'bad'}">${icon(pass ? 'check' : 'x', 14)} ${pass ? 'Above target' : 'Below target'}</span>
       </div>
       <div class="meter"><span class="${pass ? 'ok' : 'bad'}" style="width:${p}%"></span><i style="left:${TARGET}%"></i></div>
-      <p class="score-note">The line marks ${TARGET}%. AWS scores the real exam on a 100–1000 scale with 720 to pass, so use this as a guide.</p>
+      <p class="score-note">The line marks ${TARGET}%. AWS scores the real exam on a 100–1000 scale with ${ex.pass} to pass, so use this as a guide.</p>
       <dl class="facts-row">
         <div><dt>Time used</dt><dd>${fmtDur(r.durationSec)}</dd></div>
         <div><dt>Unanswered</dt><dd>${unanswered}</dd></div>
         <div><dt>Flagged</dt><dd>${flagged.length}</dd></div>
       </dl>
-      <p class="small muted">${esc(preset ? preset.name : 'Exam')} · ${fmtDate(r.at)}${r.timedOut ? ' · finished when time ran out' : ''}</p>
+      <p class="small muted">${esc(ex.code)} · ${esc(preset ? preset.name : 'Exam')} · ${fmtDate(r.at)}${r.timedOut ? ' · finished when time ran out' : ''}</p>
     </section>
 
     <section>

@@ -1,7 +1,8 @@
-import { store, reviewQueue, readiness, REVIEW_STEPS, READY_MIN, RECENT, PASS } from '../store.js';
+import { store, reviewQueue, readiness, REVIEW_STEPS, READY_MIN, RECENT, target } from '../store.js';
 import { icon } from '../icons.js';
 import { esc, pct, fmtClock } from '../util.js';
-import { QUESTIONS, DOMAINS } from '../../data/questions.js';
+import { QUESTIONS, DOMAINS, EXAM } from '../../data/questions.js';
+import { examSwitchHTML } from '../quiz.js';
 import { svcById } from '../../data/services.js';
 import { confirmDialog, applyTheme, showToast, hideToast, openSheet } from '../ui.js';
 import * as sync from '../sync.js';
@@ -63,6 +64,7 @@ function reviewHTML(rq) {
 }
 
 function readinessHTML(r) {
+  const PASS = target();
   const domRows = r.doms.map(({ d, n, acc }) => `<div class="dom-row" style="--c:var(--d${d.id})">
     <div class="dom-row-top"><b>${esc(d.full)}</b><span>${n ? `${acc}% <small>of last ${n}</small>` : 'Not started'}</span></div>
     <div class="meter sm"><span style="width:${acc || 0}%;background:var(--c)"></span><i style="left:${PASS}%"></i></div>
@@ -162,18 +164,19 @@ function openSignIn(ctx) {
 }
 
 export function render(ctx) {
-  ctx.header({ title: 'SAA-C03 Prep', large: 'SAA-C03 Prep' });
+  ctx.header({ title: `${EXAM.code} Prep`, large: `${EXAM.code} Prep` });
   const s = store.state;
   const answers = s.answers;
 
   const seenQs = QUESTIONS.filter(q => answers[q.id]);
   let seen = 0, correct = 0;
   seenQs.forEach(q => { seen += answers[q.id].seen; correct += answers[q.id].correct; });
-  const best = s.exams.reduce((m, e) => Math.max(m, pct(e.correct, e.total)), 0);
+  const myExams = s.exams.filter(r => (r.exam || 'saa') === EXAM.id);
+  const best = myExams.reduce((m, e) => Math.max(m, pct(e.correct, e.total)), 0);
 
   const rq = reviewQueue();
   const ready = readiness();
-  const weak = serviceStats(answers);
+  const weak = EXAM.hasServices ? serviceStats(answers) : [];
   const exam = s.activeExam;
   const examLeft = exam ? exam.deadline - Date.now() : 0;
   const prac = s.practice && !s.practice.finished ? s.practice : null;
@@ -181,12 +184,14 @@ export function render(ctx) {
   const theme = s.settings.theme;
 
   ctx.render(`<div class="wrap stack">
+    ${examSwitchHTML()}
+
     <section class="card hero" aria-label="Exam facts">
-      <div class="hero-k">AWS Certified Solutions Architect – Associate</div>
+      <div class="hero-k">${esc(EXAM.name)}</div>
       <div class="facts">
-        <div><b>65</b><span>questions</span></div>
-        <div><b>130</b><span>minutes</span></div>
-        <div><b>720</b><span>pass mark out of 1000</span></div>
+        <div><b>${EXAM.q}</b><span>questions</span></div>
+        <div><b>${EXAM.min}</b><span>minutes</span></div>
+        <div><b>${EXAM.pass}</b><span>pass mark out of 1000</span></div>
       </div>
       <div>
         <div class="weights" aria-hidden="true">${DOMAINS.map(d => `<i style="--c:var(--d${d.id});width:${d.weight}%"></i>`).join('')}</div>
@@ -212,8 +217,8 @@ export function render(ctx) {
       <div class="actions">
         <button type="button" class="action primary" data-act="quick">${icon('practice', 22)}<b>Quick practice</b><span>10 random questions with explanations</span></button>
         <a class="action" href="#/exam">${icon('exam', 22)}<b>Mock exam</b><span>Timed, scored at the end</span></a>
-        <a class="action" href="#/labs">${icon('labs', 22)}<b>Console labs</b><span>Step-by-step scenarios</span></a>
-        <a class="action" href="#/cards">${icon('cards', 22)}<b>Flashcards</b><span>Quick recall of exam facts</span></a>
+        ${EXAM.hasServices ? `<a class="action" href="#/labs">${icon('labs', 22)}<b>Console labs</b><span>Step-by-step scenarios</span></a>
+        <a class="action" href="#/cards">${icon('cards', 22)}<b>Flashcards</b><span>Quick recall of exam facts</span></a>` : `<a class="action" href="#/learn?cat=ml">${icon('learn', 22)}<b>AI service notes</b><span>Bedrock, SageMaker and the AI services</span></a>`}
       </div>
     </section>
 
@@ -222,8 +227,8 @@ export function render(ctx) {
       <div class="tiles">
         <div class="tile"><b>${seenQs.length}<small class="muted" style="font-size:14px;font-weight:600"> / ${QUESTIONS.length}</small></b><span>questions tried</span></div>
         <div class="tile"><b>${seen ? pct(correct, seen) + '%' : '—'}</b><span>accuracy</span></div>
-        <div class="tile"><b>${s.exams.length}</b><span>mock exams done</span></div>
-        <div class="tile"><b>${s.exams.length ? best + '%' : '—'}</b><span>best exam score</span></div>
+        <div class="tile"><b>${myExams.length}</b><span>mock exams done</span></div>
+        <div class="tile"><b>${myExams.length ? best + '%' : '—'}</b><span>best exam score</span></div>
       </div>
     </section>
 
@@ -232,7 +237,7 @@ export function render(ctx) {
       ${readinessHTML(ready)}
     </section>
 
-    <section>
+    ${EXAM.hasServices ? `<section>
       <h2 class="label">Weak spots</h2>
       <div class="card stack-sm">
         ${weak.length ? `
@@ -241,7 +246,7 @@ export function render(ctx) {
           <button type="button" class="btn block" data-act="weak">${icon('target', 18)} Practice weak spots</button>`
         : `<p class="small muted">Answer a few questions and the services you get wrong most will show up here.</p>`}
       </div>
-    </section>
+    </section>` : ''}
 
     ${showInstall ? `<section class="card stack-sm">
       <h3 style="display:flex;gap:8px;align-items:center">${icon('download')} Install on your iPhone</h3>
@@ -274,10 +279,12 @@ export function render(ctx) {
       </div>
     </section>
 
-    <p class="foot">Original practice content written for studying. Not affiliated with or endorsed by Amazon Web Services. Always check the official SAA-C03 exam guide for the current scope. Progress is saved on this device${sync.configured ? ', and in your account if you turn on cloud sync' : ' only'}.</p>
+    <p class="foot">${EXAM.id === 'saa' ? 'Original practice content written for studying.' : 'AIF-C01 questions come from your imported practice bank, tagged to exam domains automatically.'} Not affiliated with or endorsed by Amazon Web Services. Always check the official ${esc(EXAM.code)} exam guide for the current scope. Progress is saved on this device${sync.configured ? ', and in your account if you turn on cloud sync' : ' only'}.</p>
   </div>`);
 
   ctx.on('click', async e => {
+    const xb = e.target.closest('[data-exam]');
+    if (xb) { if (xb.dataset.exam !== EXAM.id) { store.setExam(xb.dataset.exam); ctx.go('#/'); } return; }
     const themeBtn = e.target.closest('button[data-theme]');
     if (themeBtn) {
       store.update(st => { st.settings.theme = themeBtn.dataset.theme; });

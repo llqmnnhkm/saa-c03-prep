@@ -1,7 +1,10 @@
 import { icon } from '../icons.js';
 import { esc, md, plural } from '../util.js';
 import { SERVICES, CATEGORIES, COMPARISONS, svcById, plainName } from '../../data/services.js';
-import { QUESTIONS } from '../../data/questions.js';
+import { EXAMS } from '../../data/questions.js';
+
+// Service notes belong to the SAA-C03 bank, whichever exam is selected.
+const QUESTIONS = EXAMS.saa.questions;
 import { LABS } from '../../data/labs.js';
 import { DIAGRAMS, diagramById } from '../../data/diagrams.js';
 import { openDiagram } from '../ui.js';
@@ -101,6 +104,8 @@ const cmpCard = c => `<a class="cmp-card" href="#/learn/compare/${c.id}">${icon(
 
 export function list(ctx) {
   ctx.header({ title: 'Learn', large: 'Learn' });
+  const want = new URLSearchParams(location.hash.split('?')[1] || '').get('cat');
+  if (want && CATEGORIES.some(c => c.id === want)) { cat = want; query = ''; }
   ctx.render(`<div class="wrap stack">
     <div class="search">
       ${icon('search', 20)}

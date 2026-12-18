@@ -1,14 +1,14 @@
 // Shared rendering for questions (practice, exam, review and lab steps).
 import { esc, md, plain, clip, LETTERS } from './util.js';
 import { icon } from './icons.js';
-import { DOMAINS } from '../data/questions.js';
+import { EXAM, EXAM_LIST, examOf } from '../data/questions.js';
 import { svcById, COMPARISONS } from '../data/services.js';
 
 export const isCorrect = (q, chosen = []) =>
   chosen.length === q.answer.length && q.answer.every(a => chosen.includes(a));
 
-export function domainTag(id) {
-  const d = DOMAINS.find(x => x.id === id);
+export function domainTag(id, examId) {
+  const d = examOf(examId).domains.find(x => x.id === id);
   return d ? `<span class="tag" style="--c:var(--d${d.id})">${esc(d.name)}</span>` : '';
 }
 
@@ -59,7 +59,7 @@ export function questionHTML(q, { order, chosen = [], revealed = false, meta = t
   }).join('');
 
   const tags = [
-    meta && q.domain ? domainTag(q.domain) : '',
+    meta && q.domain ? domainTag(q.domain, q.exam) : '',
     multi ? `<span class="tag" style="--c:var(--text-2)">Choose ${q.answer.length}</span>` : '',
   ].join('');
 
@@ -72,6 +72,7 @@ export function questionHTML(q, { order, chosen = [], revealed = false, meta = t
 }
 
 export function studyHTML(q) {
+  if (!q.study && !(q.services || []).length && !q.compare) return '';
   const chips = (q.services || [])
     .map(id => svcById(id))
     .filter(Boolean)
@@ -117,4 +118,11 @@ export function weakServices(questions) {
 export function weakChips(list) {
   return list.map(({ svc, n }) =>
     `<a class="chip" href="#/learn/${svc.id}">${esc(svc.name)} <span class="n">${n}</span></a>`).join('');
+}
+
+/** Segmented control to switch exams. Views handle clicks on [data-exam]. */
+export function examSwitchHTML() {
+  return `<div class="exam-switch"><div class="seg" role="group" aria-label="Exam">
+    ${EXAM_LIST.map(x => `<button type="button" data-exam="${x.id}" aria-pressed="${x.id === EXAM.id}">${esc(x.code)}<small>${x.questions.length} questions</small></button>`).join('')}
+  </div></div>`;
 }

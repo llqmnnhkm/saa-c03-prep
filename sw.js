@@ -33,6 +33,7 @@ const SHELL = [
   'data/questions-performance.js',
   'data/questions-cost.js',
   'data/questions-ai-db.js',
+  'data/questions-aif.js',
   'data/questions-analytics-migration.js',
   'data/services.js',
   'data/labs.js',

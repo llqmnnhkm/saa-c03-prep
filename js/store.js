@@ -1,6 +1,6 @@
 // Progress lives in localStorage on this device. Every access is guarded:
 // private mode or blocked storage falls back to memory for the session.
-import { DOMAINS, qById } from '../data/questions.js';
+import { DOMAINS, EXAM, qById, setExam, domainKey } from '../data/questions.js';
 
 const KEY = 'saa-prep.v1';
 const DAY = 864e5;
@@ -10,8 +10,8 @@ export const REVIEW_STEPS = [1, 3, 7];
 /** Readiness uses this many recent answers per domain, and needs at least READY_MIN in each. */
 export const RECENT = 30;
 export const READY_MIN = 8;
-/** Target used for readiness and exam results (720 of 1000 is roughly 72%). */
-export const PASS = 72;
+/** Target used for readiness and exam results, for the current exam (720 of 1000 is roughly 72%). */
+export const target = () => EXAM.target;
 
 const defaults = () => ({
   v: 2,
@@ -24,7 +24,7 @@ const defaults = () => ({
   practice: null,     // practice session in progress
   labSession: null,   // lab in progress
   labs: {},           // labId -> { best, total, at }
-  settings: { theme: 'system' },
+  settings: { theme: 'system', exam: 'saa' },
 });
 
 let saveHook = null;
@@ -33,6 +33,7 @@ export const setSaveHook = fn => { saveHook = fn; };
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 let state = load();
+setExam(state.settings.exam);
 
 function load() {
   try {
@@ -56,7 +57,8 @@ function migrate(s) {
   list.forEach(([qid, a]) => {
     const q = qById(qid);
     if (!q) return;
-    s.recent[q.domain] = ((s.recent[q.domain] || '') + (a.last ? '1' : '0')).slice(-RECENT);
+    const k = domainKey(q.exam, q.domain);
+    s.recent[k] = ((s.recent[k] || '') + (a.last ? '1' : '0')).slice(-RECENT);
     if (a.last === false && a.due == null) { a.step = 0; a.due = dayStart(a.at || Date.now()) + REVIEW_STEPS[0] * DAY; }
   });
   s.cards = s.cards || {};
@@ -71,6 +73,12 @@ export const store = {
     if (!silent) saveHook?.();
   },
   update(fn, silent = false) { fn(state); this.save(silent); },
+  /** Switch the exam everything shows (questions, domains, readiness, mock exams). */
+  setExam(id) {
+    setExam(id);
+    state.settings.exam = EXAM.id;
+    this.save(true);
+  },
   resetProgress() {
     const settings = state.settings;
     state = defaults();
@@ -100,7 +108,8 @@ export function recordAnswer(qid, correct, save = true) {
   }
 
   const q = qById(qid);
-  if (q) state.recent[q.domain] = ((state.recent[q.domain] || '') + (correct ? '1' : '0')).slice(-RECENT);
+  const k = q && domainKey(q.exam, q.domain);
+  if (q) state.recent[k] = ((state.recent[k] || '') + (correct ? '1' : '0')).slice(-RECENT);
   if (save) store.save();
 }
 
@@ -109,7 +118,7 @@ export function reviewQueue(now = Date.now()) {
   const due = [];
   let next = null, total = 0;
   for (const [id, a] of Object.entries(state.answers)) {
-    if (a.due == null || !qById(id)) continue;
+    if (a.due == null || qById(id)?.exam !== EXAM.id) continue;
     total++;
     if (a.due <= now) due.push(id);
     else if (next == null || a.due < next) next = a.due;
@@ -121,7 +130,7 @@ export function reviewQueue(now = Date.now()) {
 /** Estimated readiness from recent answers, weighted like the exam. score is null until every domain has READY_MIN answers. */
 export function readiness() {
   const doms = DOMAINS.map(d => {
-    const r = state.recent[d.id] || '';
+    const r = state.recent[domainKey(EXAM.id, d.id)] || '';
     const ok = [...r].filter(c => c === '1').length;
     return { d, n: r.length, acc: r.length ? Math.round(ok / r.length * 100) : null };
   });

@@ -1,7 +1,7 @@
 // Checks the content files for mistakes: run `node tools/validate.mjs`.
 // Catches wrong answer indexes, missing explanations, unknown service ids,
 // duplicate ids and broken comparison links.
-import { QUESTIONS, DOMAINS } from '../data/questions.js';
+import { QUESTIONS, DOMAINS, EXAMS, qById } from '../data/questions.js';
 import { SERVICES, COMPARISONS, CATEGORIES } from '../data/services.js';
 import { LABS } from '../data/labs.js';
 import { DIAGRAMS } from '../data/diagrams.js';
@@ -42,6 +42,18 @@ QUESTIONS.forEach(q => {
   if (!q.study) err(w, 'missing study text');
   if (q.answer.length > 1 && !/choose (two|three|2|3)/i.test(q.q)) err(w, 'multi-answer question should say "Choose two"');
 });
+
+// AIF-C01 bank: imported, so only the structural checks apply.
+const AIF = EXAMS.aif;
+dupes(AIF.questions, 'aif questions');
+AIF.questions.forEach(q => {
+  const w = `aif question ${q.id}`;
+  checkMcq(q, w);
+  if (q.exam !== 'aif') err(w, 'exam should be aif');
+  if (!AIF.domains.some(d => d.id === q.domain)) err(w, `unknown domain ${q.domain}`);
+  if (QUESTIONS.some(x => x.id === q.id)) err(w, 'id clashes with an SAA question');
+});
+EXAMS.saa.questions.forEach(q => { if (qById(q.id) !== q) err(`question ${q.id}`, 'id lookup broken'); });
 
 SERVICES.forEach(s => {
   const w = `service ${s.id}`;
@@ -118,6 +130,7 @@ const single = QUESTIONS.filter(q => q.answer.length === 1).length;
 const byDomain = DOMAINS.map(d => `${d.name}: ${QUESTIONS.filter(q => q.domain === d.id).length}`).join(', ');
 const multi = QUESTIONS.filter(q => q.answer.length > 1).length;
 console.log(`${QUESTIONS.length} questions (${byDomain}; ${multi} multi-answer)`);
+console.log(`${AIF.questions.length} AIF-C01 questions (${AIF.domains.map(d => `${d.name}: ${AIF.questions.filter(q => q.domain === d.id).length}`).join(', ')})`);
 console.log(`${SERVICES.length} services, ${COMPARISONS.length} comparisons, ${DIAGRAMS.length} diagrams, ${LABS.length} labs, ${LABS.reduce((n, l) => n + l.steps.length, 0)} lab steps`);
 const unused = SERVICES.filter(s => !QUESTIONS.some(q => q.services.includes(s.id))).map(s => s.id);
 if (unused.length) console.log(`services without questions: ${unused.join(', ')}`);

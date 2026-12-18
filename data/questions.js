@@ -20,8 +20,9 @@ import { PERFORMANCE } from './questions-performance.js';
 import { COST } from './questions-cost.js';
 import { AI_DB } from './questions-ai-db.js';
 import { ANALYTICS_MIGRATION } from './questions-analytics-migration.js';
+import { AIF_QUESTIONS } from './questions-aif.js';
 
-export const DOMAINS = [
+const SAA_DOMAINS = [
   { id: 1, name: 'Secure', full: 'Design Secure Architectures', weight: 30 },
   { id: 2, name: 'Resilient', full: 'Design Resilient Architectures', weight: 26 },
   { id: 3, name: 'High-performing', full: 'Design High-Performing Architectures', weight: 24 },
@@ -1268,7 +1269,46 @@ const CORE = [
   },
 ];
 
-export const QUESTIONS = [...CORE, ...SECURE, ...RESILIENT, ...PERFORMANCE, ...COST, ...AI_DB, ...ANALYTICS_MIGRATION];
+const SAA_QUESTIONS = [...CORE, ...SECURE, ...RESILIENT, ...PERFORMANCE, ...COST, ...AI_DB, ...ANALYTICS_MIGRATION];
+SAA_QUESTIONS.forEach(q => { q.exam = 'saa'; });
 
-const byId = new Map(QUESTIONS.map(q => [q.id, q]));
+const AIF_DOMAINS = [
+  { id: 1, name: 'AI & ML basics', full: 'Fundamentals of AI and ML', weight: 20 },
+  { id: 2, name: 'Generative AI', full: 'Fundamentals of Generative AI', weight: 24 },
+  { id: 3, name: 'Foundation models', full: 'Applications of Foundation Models', weight: 28 },
+  { id: 4, name: 'Responsible AI', full: 'Guidelines for Responsible AI', weight: 14 },
+  { id: 5, name: 'Security', full: 'Security, Compliance, and Governance for AI Solutions', weight: 14 },
+];
+
+// Each exam has its own questions, domains and rules. The app shows one at a time.
+// key: prefix for readiness history (SAA keeps plain domain ids for older saved progress).
+export const EXAMS = {
+  saa: {
+    id: 'saa', code: 'SAA-C03', name: 'AWS Certified Solutions Architect – Associate',
+    questions: SAA_QUESTIONS, domains: SAA_DOMAINS, q: 65, min: 130, pass: 720, target: 72, key: '',
+    hasServices: true,
+  },
+  aif: {
+    id: 'aif', code: 'AIF-C01', name: 'AWS Certified AI Practitioner',
+    questions: AIF_QUESTIONS, domains: AIF_DOMAINS, q: 65, min: 90, pass: 700, target: 70, key: 'aif',
+    hasServices: false,
+  },
+};
+export const EXAM_LIST = Object.values(EXAMS);
+
+// Live bindings: every module that imports these sees the current exam.
+export let EXAM = EXAMS.saa;
+export let QUESTIONS = EXAM.questions;
+export let DOMAINS = EXAM.domains;
+export function setExam(id) {
+  EXAM = EXAMS[id] || EXAMS.saa;
+  QUESTIONS = EXAM.questions;
+  DOMAINS = EXAM.domains;
+}
+export const examOf = id => EXAMS[id] || EXAMS.saa;
+
+/** Key for a domain's readiness history, e.g. 1 for SAA, 'aif1' for AIF-C01. */
+export const domainKey = (examId, domain) => `${examOf(examId).key}${domain}`;
+
+const byId = new Map(EXAM_LIST.flatMap(e => e.questions).map(q => [q.id, q]));
 export const qById = id => byId.get(id);

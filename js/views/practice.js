@@ -1,13 +1,18 @@
-import { store, recordAnswer } from '../store.js';
+import { store, recordAnswer, target } from '../store.js';
 import { icon } from '../icons.js';
 import { esc, shuffle, plural, pct } from '../util.js';
-import { QUESTIONS, DOMAINS, qById } from '../../data/questions.js';
+import { QUESTIONS, DOMAINS, EXAM, qById } from '../../data/questions.js';
 import { SERVICES, plainName } from '../../data/services.js';
-import { questionHTML, studyHTML, reviewHTML, isCorrect, weakServices, weakChips } from '../quiz.js';
+import { questionHTML, studyHTML, reviewHTML, isCorrect, weakServices, weakChips, examSwitchHTML } from '../quiz.js';
 import { confirmDialog } from '../ui.js';
 
 const DEFAULTS = { source: 'all', domains: [], services: [], count: 10 };
-const getFilters = () => ({ ...DEFAULTS, ...(store.state.settings.practiceFilters || {}) });
+const getFilters = () => {
+  const f = { ...DEFAULTS, ...(store.state.settings.practiceFilters || {}) };
+  f.domains = f.domains.filter(id => DOMAINS.some(d => d.id === id));
+  if (!EXAM.hasServices) f.services = [];
+  return f;
+};
 
 export function pool(f) {
   const ans = store.state.answers;
@@ -57,7 +62,9 @@ export function setup(ctx) {
       </div>
     </section>` : ''}
 
-    <p class="lede">Pick an answer and check it. You’ll see why every option is right or wrong, plus what to study next.</p>
+    ${examSwitchHTML()}
+
+    <p class="lede">Pick an answer and check it. You’ll see why every option is right or wrong${EXAM.hasServices ? ', plus what to study next' : ''}.</p>
 
     <section>
       <h2 class="label">Questions from</h2>
@@ -75,13 +82,13 @@ export function setup(ctx) {
       </div>
     </section>
 
-    <section>
+    ${svcCounts.length ? `<section>
       <h2 class="label">Services <span class="label-note">optional · swipe for more</span></h2>
       <div class="chips" data-scroll="x" data-bleed>
         <button type="button" class="chip" data-svc="all" aria-pressed="${!f.services.length}">Any service</button>
         ${svcCounts.map(([sv, n]) => `<button type="button" class="chip" data-svc="${sv.id}" aria-pressed="${f.services.includes(sv.id)}">${esc(plainName(sv))} <span class="n">${n}</span></button>`).join('')}
       </div>
-    </section>
+    </section>` : ''}
 
     <section>
       <h2 class="label">Session length</h2>
@@ -110,6 +117,10 @@ export function setup(ctx) {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
+    if (d.exam) {
+      if (d.exam !== EXAM.id) { store.setExam(d.exam); store.update(st => { st.settings.practiceFilters = { ...f, domains: [], services: [] }; }); ctx.go('#/practice'); }
+      return;
+    }
     if (d.src) f.source = d.src;
     else if (d.dom) f.domains = d.dom === 'all' ? [] : toggle(f.domains, +d.dom);
     else if (d.svc) f.services = d.svc === 'all' ? [] : toggle(f.services, d.svc);
@@ -201,6 +212,7 @@ export function run(ctx) {
   }
 
   function summary() {
+    const T = target();
     const ids = s.ids.filter(id => s.done[id] && qById(id));
     const right = ids.filter(id => s.result[id]).length;
     const wrongIds = ids.filter(id => !s.result[id]);
@@ -213,10 +225,10 @@ export function run(ctx) {
         <div class="score-top">
           <div><div class="score-num">${right}<span> / ${ids.length}</span></div>
           <div class="score-pct">${p}% correct${ids.length < s.ids.length ? ` · ${s.ids.length - ids.length} not answered` : ''}</div></div>
-          <span class="badge ${p >= 72 ? 'ok' : 'bad'}">${p >= 72 ? 'Exam ready pace' : 'Keep practising'}</span>
+          <span class="badge ${p >= T ? 'ok' : 'bad'}">${p >= T ? 'Exam ready pace' : 'Keep practising'}</span>
         </div>
-        <div class="meter"><span class="${p >= 72 ? 'ok' : ''}" style="width:${p}%"></span><i style="left:72%" title="72% target"></i></div>
-        <p class="score-note">The marker shows 72%, a rough stand-in for the 720/1000 pass mark.</p>
+        <div class="meter"><span class="${p >= T ? 'ok' : ''}" style="width:${p}%"></span><i style="left:${T}%" title="${T}% target"></i></div>
+        <p class="score-note">The marker shows ${T}%, a rough stand-in for the ${EXAM.pass}/1000 pass mark.</p>
         ${wrongIds.length ? `<p class="score-note">${icon('refresh', 14)} ${wrongIds.length === 1 ? 'The question you missed comes' : `The ${wrongIds.length} questions you missed come`} back for review tomorrow.</p>` : ''}
       </section>
       ${weak.length ? `<section><h2 class="label">Review these services</h2><div class="chips wrapc">${weakChips(weak)}</div></section>` : ''}
