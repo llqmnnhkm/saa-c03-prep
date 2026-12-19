@@ -27,6 +27,7 @@ const SHELL = [
   'js/views/labs.js',
   'js/views/learn.js',
   'js/views/cards.js',
+  'js/views/drill.js',
   'data/questions.js',
   'data/questions-secure.js',
   'data/questions-resilient.js',

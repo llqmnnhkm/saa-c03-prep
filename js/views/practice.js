@@ -66,6 +66,8 @@ export function setup(ctx) {
 
     <p class="lede">Pick an answer and check it. You’ll see why every option is right or wrong${EXAM.hasServices ? ', plus what to study next' : ''}.</p>
 
+    <div class="list"><a class="row" href="#/drill">${icon('refresh', 20)}<span class="row-main"><span class="row-title">Drill mode</span><span class="row-sub">Blocks of 10 questions, each asked in 5 rounds</span></span><span class="chev">${icon('chevron-right', 18)}</span></a></div>
+
     <section>
       <h2 class="label">Questions from</h2>
       <div class="seg" role="group" aria-label="Question source">

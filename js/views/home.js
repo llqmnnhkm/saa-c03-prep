@@ -217,6 +217,7 @@ export function render(ctx) {
       <div class="actions">
         <button type="button" class="action primary" data-act="quick">${icon('practice', 22)}<b>Quick practice</b><span>10 random questions with explanations</span></button>
         <a class="action" href="#/exam">${icon('exam', 22)}<b>Mock exam</b><span>Timed, scored at the end</span></a>
+        <a class="action" href="#/drill">${icon('refresh', 22)}<b>Drill</b><span>10 questions, 5 rounds each</span></a>
         ${EXAM.hasServices ? `<a class="action" href="#/labs">${icon('labs', 22)}<b>Console labs</b><span>Step-by-step scenarios</span></a>
         <a class="action" href="#/cards">${icon('cards', 22)}<b>Flashcards</b><span>Quick recall of exam facts</span></a>` : `<a class="action" href="#/learn?cat=ml">${icon('learn', 22)}<b>AI service notes</b><span>Bedrock, SageMaker and the AI services</span></a>`}
       </div>

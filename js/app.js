@@ -9,12 +9,15 @@ import * as Exam from './views/exam.js';
 import * as Labs from './views/labs.js';
 import * as Learn from './views/learn.js';
 import * as Cards from './views/cards.js';
+import * as Drill from './views/drill.js';
 
 // [pattern, view, tab, focused-flow?]
 const routes = [
   [/^\/$/, Home.render, 'home'],
   [/^\/practice$/, Practice.setup, 'practice'],
   [/^\/practice\/run$/, Practice.run, 'practice', true],
+  [/^\/drill$/, Drill.setup, 'practice'],
+  [/^\/drill\/run$/, Drill.run, 'practice', true],
   [/^\/exam$/, Exam.setup, 'exam'],
   [/^\/exam\/run$/, Exam.run, 'exam', true],
   [/^\/exam\/result\/([\w-]+)$/, Exam.result, 'exam'],

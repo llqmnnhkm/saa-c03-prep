@@ -24,6 +24,7 @@ const defaults = () => ({
   practice: null,     // practice session in progress
   labSession: null,   // lab in progress
   labs: {},           // labId -> { best, total, at }
+  drill: {},          // exam id -> drill blocks in progress (this device only)
   settings: { theme: 'system', exam: 'saa' },
 });
 
